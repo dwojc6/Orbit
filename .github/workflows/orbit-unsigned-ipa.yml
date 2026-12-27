@@ -17,6 +17,32 @@ jobs:
       - name: Restore VNC package and render art
         run: python3 Tools/setup.py
 
+      - name: Patch TernView type-check timeout
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          p = Path("Orbit/Views/TernView.swift")
+          s = p.read_text()
+          pad = " " * 20
+          body = "    var body: some View {\n"
+          a = s.index(pad + "VStack(alignment: .leading, spacing: 12) {\n")
+          b = s.index(pad + "if let status {\n", a)
+          c = s.index(pad + "HStack(spacing: 12) {\n" + pad + "    Button { session.switchTo(.desktop)", b)
+          work, host = s[a:b], s[b:c]
+          x = work.index("if !ended.isEmpty {")
+          x = work.rfind("\n", 0, x) + 1
+          y = work.index("} else if status != nil {")
+          y = work.rfind("\n", 0, y) + 1
+          ended = work[x:y]
+          work = work[:x] + " " * 28 + "endedSection\n" + work[y:]
+          props = "".join(
+              f"    @ViewBuilder private var {n}: some View {{\n{v}    }}\n\n"
+              for n, v in [("endedSection", ended), ("workspaceSection", work), ("hostSection", host)])
+          s = s[:a] + pad + "workspaceSection\n" + pad + "hostSection\n" + s[c:]
+          i = s.index(body)
+          p.write_text(s[:i] + props + s[i:])
+          PY
+
       - name: Build
         run: |
           set -o pipefail
