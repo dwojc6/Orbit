@@ -1,0 +1,52 @@
+name: Orbit unsigned IPA
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: macos-26
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          repository: ashhart/Orbit
+          ref: main
+
+      - name: Restore VNC package and render art
+        run: python3 Tools/setup.py
+
+      - name: Build
+        run: |
+          set -o pipefail
+          xcodebuild -project Orbit.xcodeproj -scheme Orbit \
+            -configuration Release \
+            -destination 'generic/platform=iOS' \
+            -derivedDataPath build \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" \
+            build
+
+      - name: Package IPA
+        run: |
+          mkdir Payload
+          cp -R build/Build/Products/Release-iphoneos/Orbit.app Payload/
+          # Drop the Watch app, which many sideload signers choke on
+          rm -rf Payload/Orbit.app/Watch
+          zip -qry Orbit-unsigned.ipa Payload
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Orbit-unsigned
+          path: Orbit-unsigned.ipa
+
+      - name: Create release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          # The checkout is ashhart/Orbit, so point gh at your repo
+          GH_REPO: ${{ github.repository }}
+        run: |
+          sha=$(git rev-parse --short HEAD)
+          gh release create "orbit-${{ github.run_number }}-${{ github.run_attempt }}" Orbit-unsigned.ipa \
+            --title "Orbit unsigned ($sha)" \
+            --notes "Built from ashhart/Orbit@$sha"
