@@ -1,6 +1,47 @@
 import XCTest
 
 extension OrbitUITests {
+    func testDuoLibraryRailAfterRefolding() async throws {
+        #if targetEnvironment(simulator) && compiler(>=6.4)
+        guard #available(iOS 27.1, *), let hinge = XCUIDevice.shared.hinge else {
+            throw XCTSkip("Requires a folding iPhone simulator.")
+        }
+        try open(extra: ["-orbit-folder-gallery", "-orbit-board-fixture"])
+        let folder = app.buttons["folder.Macs"]
+        XCTAssertTrue(folder.waitForExistence(timeout: 7))
+        func checkControls() {
+            let settings = app.buttons["Settings"].firstMatch
+            let add = app.buttons["addToolbar"]
+            XCTAssertTrue(settings.wait(for: \.isHittable, toEqual: true, timeout: 5))
+            XCTAssertTrue(add.isHittable)
+            XCTAssertGreaterThan(settings.frame.midX, app.windows.firstMatch.frame.width * 0.8)
+            XCTAssertEqual(settings.frame.midX, add.frame.midX, accuracy: 4)
+            XCTAssertLessThan(settings.frame.midY, add.frame.midY)
+        }
+        if hinge.angle < 0.05 {
+            checkControls()
+            hinge.angle = .pi / 2
+            try await Task.sleep(for: .milliseconds(1800))
+            hinge.angle = .pi
+            try await Task.sleep(for: .milliseconds(1800))
+        }
+        let menu = app.buttons["Show Sidebar"]
+        XCTAssertTrue(menu.wait(for: \.isHittable, toEqual: true, timeout: 5))
+        XCTAssertEqual(menu.frame.midX, app.buttons["addToolbar"].frame.midX, accuracy: 4)
+        snapshot("Library inside")
+        hinge.angle = 0
+        try await Task.sleep(for: .milliseconds(1800))
+        XCTAssertEqual(hinge.angle, 0, accuracy: 0.05)
+        snapshot("Library refolded")
+        checkControls()
+        app.buttons["Settings"].firstMatch.tap()
+        XCTAssertTrue(app.buttons["appearance"].waitForExistence(timeout: 5))
+        snapshot("Settings on cover")
+        #else
+        throw XCTSkip("Requires a folding iPhone simulator.")
+        #endif
+    }
+
     func testRouteSelectionStaysWithItsMac() throws {
         try open(gallery: true)
         let studio = app.buttons["connection.Mac Studio"]

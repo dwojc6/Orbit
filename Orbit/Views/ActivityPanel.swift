@@ -2,14 +2,24 @@ import SwiftUI
 
 struct ActivityPanel: View {
     let values: MachineMetrics
+    var showsGauges = true
 
     var body: some View {
         VStack(alignment: .leading, spacing: 13) {
-            gauge("CPU", icon: "cpu", percent: values.cpu, color: .blue)
-            gauge("Memory", icon: "memorychip", percent: values.ramPercent, color: .indigo,
-                  detail: bytes(values.ram, values.memory, .memory))
-            gauge("Disk", icon: "internaldrive", percent: values.diskPercent, color: .teal,
-                  detail: bytes(values.disk, values.capacity, .file))
+            if showsGauges {
+                gauge("CPU", icon: "cpu", percent: values.cpu, color: .blue)
+                gauge("Memory", icon: "memorychip", percent: values.ramPercent, color: .indigo,
+                      detail: bytes(values.ram, values.memory, .memory))
+                gauge("Disk", icon: "internaldrive", percent: values.diskPercent, color: .teal,
+                      detail: bytes(values.disk, values.capacity, .file))
+            } else {
+                if let memory = bytes(values.ram, values.memory, .memory) {
+                    LabeledContent { Text(memory) } label: { Label("Memory", systemImage: "memorychip") }
+                }
+                if let disk = bytes(values.disk, values.capacity, .file) {
+                    LabeledContent { Text(disk) } label: { Label("Disk", systemImage: "internaldrive") }
+                }
+            }
             Divider()
             LabeledContent {
                 Text(values.power).multilineTextAlignment(.trailing)
@@ -48,6 +58,7 @@ struct ActivityPanel: View {
 struct LiveDeviceActivity: View {
     let session: Session
     @Environment(\.scenePhase) private var scene
+    @Environment(\.accessibilityReduceMotion) private var reduced
     @State private var sample: MachineMetrics?
     @State private var unavailable = false
     @State private var timestamp: Date?
@@ -87,7 +98,7 @@ struct LiveDeviceActivity: View {
                     guard live, session.ssh === client, !Task.isCancelled else { return }
                     StatusCenter.shared.record(metrics, for: session.mac)
                     timestamp = Date()
-                    withAnimation(.easeOut(duration: 0.28)) { sample = metrics }
+                    withAnimation(reduced ? nil : .easeOut(duration: 0.28)) { sample = metrics }
                     try await Task.sleep(for: .seconds(9))
                 } catch {
                     if !Task.isCancelled { unavailable = true; sample = nil }
@@ -103,6 +114,7 @@ struct ComputerStatus: View {
     let activeSSH: SSHConnection?
     let launch: () -> Void
     @Environment(\.scenePhase) private var scene
+    @Environment(\.accessibilityReduceMotion) private var reduced
     @AppStorage("checkReachability") private var checkReachability = true
     @State private var expanded = false
     @State private var copied = false
@@ -117,7 +129,7 @@ struct ComputerStatus: View {
             let metrics = row?.current(at: now)
             VStack(alignment: .leading, spacing: 12) {
                 Button {
-                    withAnimation(.smooth(duration: 0.25)) { expanded.toggle() }
+                    withAnimation(reduced ? nil : .spring(duration: 0.38, bounce: 0.07)) { expanded.toggle() }
                 } label: {
                     VStack(spacing: 9) {
                         HStack(spacing: 7) {
@@ -129,7 +141,7 @@ struct ComputerStatus: View {
                             Image(systemName: "chevron.right").font(.caption2.weight(.bold))
                                 .rotationEffect(.degrees(expanded ? 90 : 0)).foregroundStyle(.secondary)
                         }
-                        if let metrics, !expanded {
+                        if let metrics {
                             HStack(spacing: 15) {
                                 compact("CPU", value: metrics.cpu, color: .blue)
                                 compact("RAM", value: metrics.ramPercent, color: .indigo)
@@ -137,9 +149,10 @@ struct ComputerStatus: View {
                             }
                         }
                     }.contentShape(Rectangle())
-                }.buttonStyle(.plain).accessibilityIdentifier("showActivity")
+                }.buttonStyle(OrbitPress()).accessibilityIdentifier("showActivity")
+                    .accessibilityHint(expanded ? "Collapse activity" : "Expand activity")
                 if expanded {
-                    if let metrics { ActivityPanel(values: metrics) }
+                    if let metrics { ActivityPanel(values: metrics, showsGauges: false) }
                     JobList(computer: mac.id)
                     if let date = metrics != nil ? row?.sampled : row?.checked {
                         HStack(spacing: 4) {
@@ -159,11 +172,12 @@ struct ComputerStatus: View {
                         copied = true
                     } label: {
                         Label(copied ? "Monitoring ID copied" : "Copy monitoring ID", systemImage: copied ? "checkmark" : "doc.on.doc")
-                            .font(.footnote.weight(.medium)).frame(maxWidth: .infinity, minHeight: 28)
-                    }.buttonStyle(.plain).foregroundStyle(.secondary)
+                            .font(.footnote.weight(.medium)).frame(maxWidth: .infinity, minHeight: 44)
+                    }.buttonStyle(OrbitPress()).foregroundStyle(.primary.opacity(0.78))
                 }
             }
-            .padding(.horizontal, 16).padding(.vertical, 13).orbitPanel(23)
+            .padding(.horizontal, 16).padding(.vertical, 13)
+            .clipped().orbitPanel(23)
         }
         .task(id: scene == .active) {
             guard scene == .active else { return }
@@ -187,6 +201,7 @@ struct ComputerStatus: View {
                 Text(title).foregroundStyle(.secondary)
                 Spacer(minLength: 0)
                 Text(MonitorFace.percent(value)).fontWeight(.semibold).monospacedDigit()
+                    .contentTransition(.numericText())
             }.font(.caption).lineLimit(1).minimumScaleFactor(0.7)
             MetricTrack(value: value, tint: color)
         }

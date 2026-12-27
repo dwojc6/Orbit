@@ -10,6 +10,15 @@ import CryptoKit
 @testable import Orbit
 
 extension OrbitTests {
+    func testKeyboardBackingIgnoresAccessoryOnlyInsetsAfterRotation() {
+        for inset: CGFloat in [0, 34, 44, 62, 78] {
+            XCTAssertFalse(DockedKeyboardBackground.needsBacking(coveredHeight: inset))
+        }
+        for inset: CGFloat in [162, 216, 346] {
+            XCTAssertTrue(DockedKeyboardBackground.needsBacking(coveredHeight: inset))
+        }
+    }
+
     func testShellPathIsDisplayOnly() {
         func path(_ value: String) -> String? { TerminalContext.displayPath(Array(value.utf8)[...]) }
         let console = Console(SSHConnection())

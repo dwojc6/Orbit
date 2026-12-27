@@ -29,10 +29,12 @@ extension HomeView {
                 }
                 .scrollContentBackground(.hidden)
                 .navigationTitle("Orbit")
+                .modifier(LibrarySidebarToggle())
                 .toolbar { ToolbarItem(placement: .topBarTrailing) { settingsButton } }
             } detail: {
-                NavigationStack { pageBody(page) }
-                    .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { detailWidth = $0 }
+                NavigationStack {
+                    pageBody(page).modifier(LibrarySidebarButton(visibility: $splitVisibility))
+                }.onGeometryChange(for: CGFloat.self) { $0.size.width } action: { detailWidth = $0 }
             }
             .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { splitWidth = $0 }
         } else {
@@ -173,5 +175,34 @@ extension HomeView {
         } label: {
             Image(systemName: tap == .choose ? "bolt" : "bolt.fill")
         }.tint(.primary).accessibilityLabel("Tap action").accessibilityIdentifier("tapAction")
+    }
+}
+
+private struct LibrarySidebarToggle: ViewModifier {
+    @Environment(\.hasVerticalToolbar) private var vertical
+
+    func body(content: Content) -> some View {
+        if vertical { content.toolbar(removing: .sidebarToggle) }
+        else { content }
+    }
+}
+
+private struct LibrarySidebarButton: ViewModifier {
+    @Binding var visibility: NavigationSplitViewVisibility
+    @Environment(\.hasVerticalToolbar) private var vertical
+    @Environment(\.accessibilityReduceMotion) private var reduced
+
+    func body(content: Content) -> some View {
+        if vertical {
+            content.toolbar {
+                ToolbarItem(placement: .topBarLeading) {
+                    Button("Show Sidebar", systemImage: "sidebar.leading") {
+                        withAnimation(reduced ? nil : .smooth(duration: 0.32)) {
+                            visibility = visibility == .all ? .detailOnly : .all
+                        }
+                    }.tint(.primary)
+                }.preferVerticalBar()
+            }
+        } else { content }
     }
 }

@@ -166,25 +166,25 @@ extension View {
         else { self }
     }
 
-    /// Quiet, diffuse content beneath the controls.
     func orbitPanel(_ radius: CGFloat = 22) -> some View {
-        modifier(OrbitPanel(radius: radius))
+        orbitGlass(RoundedRectangle(cornerRadius: radius, style: .continuous))
+    }
+
+    func orbitFormRows() -> some View {
+        listRowBackground(FormMaterial())
     }
 }
 
-private struct OrbitPanel: ViewModifier {
-    let radius: CGFloat
-    @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
+private struct FormMaterial: View {
+    @Environment(\.accessibilityReduceTransparency) private var solid
     @Environment(\.colorSchemeContrast) private var contrast
-    @Environment(\.colorScheme) private var scheme
-    func body(content: Content) -> some View {
-        let shape = RoundedRectangle(cornerRadius: radius, style: .continuous)
-        let solid = reduceTransparency || contrast == .increased
-        content
-            .background(Color.surface.opacity(solid ? 1 : scheme == .dark ? 0.84 : 0.74), in: shape)
-            .overlay(shape.strokeBorder(solid ? Color.primary.opacity(0.17) :
-                                        Color.white.opacity(scheme == .dark ? 0.08 : 0.46), lineWidth: 0.8)
-                .allowsHitTesting(false))
+
+    var body: some View {
+        if solid || contrast == .increased {
+            Color.surface
+        } else {
+            Rectangle().fill(.ultraThinMaterial)
+        }
     }
 }
 

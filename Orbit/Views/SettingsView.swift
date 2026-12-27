@@ -26,7 +26,7 @@ struct SettingsView: View {
                 NavigationLink { PersonalizationView() } label: {
                     Label("Appearance", systemImage: "paintpalette")
                 }.accessibilityIdentifier("appearance")
-            }
+            }.orbitFormRows()
             Section {
                 Picker("Pointer", selection: $trackpad) {
                     Text("Trackpad").tag(true)
@@ -46,13 +46,14 @@ struct SettingsView: View {
                 }
             } header: { GroupTitle("Remote screen") } footer: {
                 Text("Standard works well on mobile networks. High performance uses UDP and needs a compatible Mac.")
-            }
+            }.orbitFormRows()
             Section {
                 NavigationLink("Terminal appearance") { AppearanceView() }
                 NavigationLink("Agent notifications") { AgentNotificationSettings() }
                 NavigationLink("Tern setup") { WorkspaceSetup() }
                 NavigationLink("SSH device key") { KeyView() }
             } header: { GroupTitle("SSH") }
+            .orbitFormRows()
             Section {
                 Toggle("Lock Orbit", isOn: .init(get: { lockLibrary }, set: { enabled in
                     Task {
@@ -66,7 +67,7 @@ struct SettingsView: View {
                 }))
                 Text("Saved passwords and SSH private keys require Face ID, Touch ID or your device passcode. Orbit locks an open session when you leave the app.")
                     .foregroundStyle(Color.muted).font(.subheadline)
-            }
+            }.orbitFormRows()
             Section {
                 Toggle("Handoff between devices", isOn: $handoff)
                 Toggle("Show Macs in Spotlight", isOn: $indexMacs)
@@ -74,12 +75,12 @@ struct SettingsView: View {
                     .font(.subheadline).foregroundStyle(Color.muted)
             } header: { GroupTitle("Quick connections") } footer: {
                 Text("Spotlight indexes Mac names on this device. Shortcut links contain a profile identifier and ask before connecting.")
-            }
+            }.orbitFormRows()
             Section {
                 NavigationLink("Transfer profiles") { ProfileTransfer(library: library) }
                 NavigationLink("Mac setup guide") { GuideView() }
                 NavigationLink("Open source licenses") { LicensesView() }
-            }
+            }.orbitFormRows()
         }
         .scrollContentBackground(.hidden).background { OrbitBackdrop(quiet: true) }
         .navigationTitle("Settings").toolbar { CloseButton() }.tint(.action).problem($securityError)
@@ -206,12 +207,12 @@ struct PersonalizationView: View {
                         } catch { issue = error.localizedDescription }
                     }
                 }
-            }
+            }.orbitFormRows()
             Section {
                 Toggle("Show online status", isOn: $online)
             } footer: {
                 Text("Green means a saved service answered. Gray means no response and amber means checking. Orbit checks visible devices once a minute while the library is open, without signing in.")
-            }
+            }.orbitFormRows()
             if UIApplication.shared.supportsAlternateIcons {
                 Section {
                     iconChoice(nil, "Original")
@@ -219,7 +220,7 @@ struct PersonalizationView: View {
                     iconChoice("OrbitLagoon", "Lagoon")
                 } header: { Text("Home Screen icon") } footer: {
                     Text("For your own picture, create an Open App shortcut for Orbit, choose Add to Home Screen and select your photo as the shortcut icon.")
-                }
+                }.orbitFormRows()
             }
         }
         .navigationTitle("Appearance").navigationBarTitleDisplayMode(.inline)

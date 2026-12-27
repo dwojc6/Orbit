@@ -5,6 +5,8 @@ import SwiftTerm
 /// UIKit owns the keyboard. Orbit supplies only the shortcut row.
 @MainActor
 final class SessionKeyboard: UIInputView {
+    static let accessoryHeight: CGFloat = 44
+
     struct Key {
         let name: String
         let icon: String?
@@ -44,7 +46,7 @@ final class SessionKeyboard: UIInputView {
         self.priority = priority
         self.navigation = navigation
         self.functions = functions
-        super.init(frame: CGRect(x: 0, y: 0, width: 375, height: 44), inputViewStyle: .keyboard)
+        super.init(frame: CGRect(x: 0, y: 0, width: 375, height: Self.accessoryHeight), inputViewStyle: .keyboard)
         autoresizingMask = .flexibleWidth
         semanticContentAttribute = .forceLeftToRight
         // Use a steady background for contrast over remote pixels.

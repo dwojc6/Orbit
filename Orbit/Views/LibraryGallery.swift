@@ -27,15 +27,7 @@ struct GalleryHeading: ViewModifier {
     @Environment(\.horizontalSizeClass) private var width
 
     func body(content: Content) -> some View {
-        #if compiler(>=6.4)
-        if #available(iOS 27.0, *) {
-            header(content).toolbarMinimizationBehavior(.never, for: .navigationBar)
-        } else {
-            header(content)
-        }
-        #else
-        header(content)
-        #endif
+        header(content).modifier(PinnedToolbar())
     }
 
     @ViewBuilder private func header(_ content: Content) -> some View {
@@ -74,24 +66,11 @@ struct GalleryTileMetrics {
     var menuBottom: CGFloat { compact ? 0 : large ? 16 : 9 }
 }
 
-// Use a steady tint behind scrolling tiles.
 struct GallerySurface: View {
     let radius: CGFloat
-    @Environment(\.colorScheme) private var scheme
-    @Environment(\.accessibilityReduceTransparency) private var solid
-    @Environment(\.colorSchemeContrast) private var contrast
 
     var body: some View {
-        let shape = RoundedRectangle(cornerRadius: radius, style: .continuous)
-        let dark = scheme == .dark
-        let fill = dark ? Color(red: 0.16, green: 0.22, blue: 0.35) : Color.white
-        let opaque = solid || contrast == .increased
-        shape.fill(opaque ? Color.surface : fill.opacity(dark ? 0.90 : 0.81))
-            .overlay {
-                shape.strokeBorder(opaque ? Color.primary.opacity(0.18) : Color.white.opacity(dark ? 0.11 : 0.48),
-                                   lineWidth: 0.8)
-            }
-            .shadow(color: .black.opacity(opaque ? 0 : 0.045), radius: 5, y: 2)
+        Color.clear.orbitGlass(RoundedRectangle(cornerRadius: radius, style: .continuous))
             .allowsHitTesting(false)
     }
 }

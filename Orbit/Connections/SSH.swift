@@ -99,7 +99,13 @@ final class SSHConnection {
         return try await SFTP.connect(parent)
     }
 
-    // Reuse the verified screen tunnel’s parent channel for the Tern request.
+    func wakeLockedDisplay(username: String, isCurrent: () -> Bool) async throws -> Bool {
+        guard screenMode, !closed, let parent, parent.isActive else { throw WorkspaceError.unavailable }
+        return try await MacDisplayWake.request(username: username, isCurrent: {
+            !self.closed && self.parent === parent && parent.isActive && isCurrent()
+        }, execute: { try await WorkspaceExec.execute($0, over: parent) })
+    }
+
     func focusTern() async throws {
         guard screenMode, !closed, let parent, parent.isActive else { throw WorkspaceError.unavailable }
         _ = try await WorkspaceExec.execute(.openTern, over: parent)
@@ -224,5 +230,42 @@ final class SSHConnection {
         if !borrowed { parent?.close(promise: nil) }
         shell = nil
         parent = nil
+    }
+}
+
+enum MacDisplayWake {
+    private struct Console: Decodable {
+        let CGSSessionUniqueSessionUUID: UUID
+        let kCGSSessionUserNameKey: String
+        let kCGSSessionOnConsoleKey: Bool
+        let kCGSessionLoginDoneKey: Bool
+        let CGSSessionScreenIsLocked: Bool
+    }
+
+    static func lockedSession(in data: Data, username: String) -> UUID? {
+        guard !username.isEmpty, let users = try? JSONDecoder().decode([Console].self, from: data),
+              users.count == 1, let user = users.first, user.kCGSSessionUserNameKey == username,
+              user.kCGSSessionOnConsoleKey, user.kCGSessionLoginDoneKey,
+              user.CGSSessionScreenIsLocked else { return nil }
+        return user.CGSSessionUniqueSessionUUID
+    }
+
+    @MainActor static func request(username: String, isCurrent: () -> Bool,
+                                   execute: (WorkspaceCommand) async throws -> Data) async throws -> Bool {
+        func check() throws {
+            guard !Task.isCancelled, isCurrent() else { throw CancellationError() }
+        }
+        func currentConsole() async throws -> UUID? {
+            try check()
+            let start = ContinuousClock.now
+            let data = try await execute(.consoleUsers)
+            try check()
+            guard start.duration(to: .now) < .seconds(1) else { return nil }
+            return lockedSession(in: data, username: username)
+        }
+        guard let session = try await currentConsole() else { return false }
+        try check()
+        _ = try await execute(.wakeDisplay)
+        return try await currentConsole() == session
     }
 }

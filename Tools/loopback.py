@@ -7,6 +7,7 @@ import struct
 import tempfile
 from pathlib import Path
 import re
+import uuid
 
 import asyncssh
 from Crypto.Cipher import DES
@@ -20,6 +21,7 @@ HEIGHT = 360 if os.getenv("ORBIT_FIXTURE_WIDE") == "1" else 400
 # The two starting poses can run on distinct simulators without mixing input logs.
 SSH_PORT, SCREEN_PORT = (12222, 15992) if os.getenv("ORBIT_DUO_POSE") == "open" else (12221, 15991)
 connections = itertools.count(1)
+CONSOLE_ID = str(uuid.uuid4())
 
 class Host(asyncssh.SSHServer):
     def begin_auth(self, username):
@@ -51,6 +53,12 @@ async def shell(process):
     if not process.get_terminal_type():
         if 'lsappinfo front' in command:
             process.stdout.write("Xcode\n")
+        elif command == "/usr/sbin/ioreg -a -n Root -d1 | /usr/bin/plutil -extract IOConsoleUsers json -o - -":
+            process.stdout.write(json.dumps([{"CGSSessionUniqueSessionUUID": CONSOLE_ID,
+                                              "kCGSSessionUserNameKey": ACCOUNT, "kCGSSessionOnConsoleKey": True,
+                                              "kCGSessionLoginDoneKey": True, "CGSSessionScreenIsLocked": True}]))
+        elif command == "/usr/bin/caffeinate -u -t 1":
+            print("display wake acknowledged", flush=True)
         elif '.orbit-job-' in command and 'status.json' in command and 'new-session -d -s' not in command:
             pass
         elif 'orbit-metrics/1' in command:

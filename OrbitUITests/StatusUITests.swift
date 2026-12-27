@@ -1,6 +1,15 @@
 import XCTest
 
 extension OrbitUITests {
+    private func checkDeviceBack(_ back: XCUIElement) {
+        XCTAssertTrue(back.wait(for: \.isHittable, toEqual: true, timeout: 4))
+        if requestedPose == "closed" {
+            let window = app.windows.firstMatch.frame
+            XCTAssertGreaterThan(back.frame.midX, window.maxX - window.width * 0.2)
+            XCTAssertGreaterThan(back.frame.minY, window.minY + window.height * 0.15)
+        }
+    }
+
     func testBackFromActivityKeepsDeviceFolder() throws {
         try open(extra: ["-orbit-folder-gallery", "-orbit-board-fixture"])
         let folder = app.buttons["folder.Macs"]
@@ -15,7 +24,7 @@ extension OrbitUITests {
         XCTAssertTrue(app.buttons["liveActivity"].waitForExistence(timeout: 4))
         snapshot("Expanded activity")
         let back = app.buttons["Back to devices"]
-        XCTAssertTrue(back.wait(for: \.isHittable, toEqual: true, timeout: 4))
+        checkDeviceBack(back)
         let initialY = back.frame.midY
         app.swipeUp()
         snapshot("Scrolled activity")
@@ -41,9 +50,11 @@ extension OrbitUITests {
         XCTAssertTrue(trust.waitForExistence(timeout: 8))
         trust.tap()
         XCTAssertTrue(app.staticTexts["AC · 82%"].waitForExistence(timeout: 10))
+        let back = app.buttons["Back to devices"]
+        checkDeviceBack(back)
         snapshot("LiveActivity")
         app.swipeUp()
-        let back = app.buttons["Back to devices"]
+        snapshot("LiveActivity scrolled")
         XCTAssertTrue(back.isHittable)
         back.tap()
         XCTAssertTrue(app.buttons["connection.Studio"].wait(for: \.isHittable, toEqual: true, timeout: 5))

@@ -16,12 +16,10 @@ struct FolderSurface: View {
             if solid || contrast == .increased {
                 shape.fill(Color.surface)
             } else {
-                if expanded { Color.clear.orbitGlass(shape) }
-                else { GallerySurface(radius: radius) }
-                if expanded { shape.fill(Color.sky.opacity(dark ? 0.59 : 0.64)) }
+                GallerySurface(radius: radius)
                 shape.fill(LinearGradient(colors: [
-                    tint.opacity(expanded ? 0.13 : dark ? 0.26 : 0.18),
-                    tint.opacity(expanded ? 0.03 : 0.09),
+                    tint.opacity(expanded ? 0.10 : dark ? 0.18 : 0.12),
+                    tint.opacity(expanded ? 0.03 : 0.05),
                     Color.primary.opacity(dark ? 0.055 : 0.018)
                 ], startPoint: .topLeading, endPoint: .bottomTrailing))
             }

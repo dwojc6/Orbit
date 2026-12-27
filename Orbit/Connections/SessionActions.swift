@@ -6,6 +6,13 @@ import NIOSSH
 import rootshellVNC
 
 extension Session {
+    var supportsDisplayWake: Bool {
+        service == .desktop && tunneled && !options.separateSession && !mac.linux &&
+            mac.screenLogin == .mac && mac.screenPort == 5900 && !observing &&
+            !requiresUnlock && !suspended && !closed && !closing &&
+            phase == .connected && !username.isEmpty && username == account
+    }
+
     var readyForWorkspace: Bool {
         pendingWorkspace && phase == .connected && !requiresUnlock && !suspended &&
             workspaces?.inventory != nil && workspaces?.busy == nil

@@ -4,6 +4,12 @@ Open **Screen Sharing** on a Mac, then swipe up with three fingers to see its wi
 
 <img src="MacShortcuts.png" width="230" alt="Swipe pad and shortcut buttons on the cover"> <img src="MacShortcutsInner.png" width="480" alt="Shortcuts on the unfolded display">
 
+## Wake a locked display
+
+In an active Mac screen session, open the session menu and choose **Wake Mac Display**. Authenticate on your phone or iPad, then check that the Mac’s password field is selected before signing in manually. Orbit never types a saved password into the desktop.
+
+This action requires a shared screen on port 5900, **Mac login**, and an SSH tunnel signed in to the same account. Orbit checks for a single locked console before requesting a display wake and checks the session again afterwards. The Mac must already be awake and connected. The action is unavailable in Observe mode and while protocol tracing is enabled.
+
 ## Move around the Mac
 
 | Gesture on the desktop | Default action |

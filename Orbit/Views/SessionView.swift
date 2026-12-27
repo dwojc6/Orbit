@@ -25,6 +25,7 @@ struct SessionView: View {
 
     private var sessionEdges: Edge.Set {
         if model.phase == .connected, model.desktop != nil { return .all }
+        if model.phase == .connected, model.tools != nil, model.console == nil { return .all }
         // Preserve the phone’s landscape insets while reclaiming the hidden side rail.
         return model.console != nil && heightClass != .compact ? .horizontal : []
     }
@@ -41,9 +42,6 @@ struct SessionView: View {
         let panes = ZStack {
             (model.project.tab == nil ? Color.sky : Color.black).ignoresSafeArea()
             if !locked {
-                if scene == .active, model.phase == .connected, model.tools != nil, model.console == nil {
-                    OrbitBackdrop(quiet: true)
-                }
                 GeometryReader { proxy in
                     let panes = projectLayout(proxy)
                     content

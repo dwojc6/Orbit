@@ -30,6 +30,10 @@ extension DesktopScreen {
                               }
                               Button("Gestures & Keyboard", systemImage: "hand.tap", action: configureControls)
                               Button(padOnly ? "Show Screen" : "Trackpad Only", systemImage: "rectangle.and.hand.point.up.left") { setPad(!padOnly) }
+                              if model.supportsDisplayWake && !client.configuration.enableProtocolTrace {
+                                  Button("Wake Mac Display", systemImage: "sun.max") { wakingDisplay = true }
+                                      .disabled(wakingDisplay)
+                              }
                               Button("Observe only", systemImage: "eye") { model.changeMode(observe: true) }
                               Button("Open Tern on Mac", systemImage: "bird.fill") {
                                   if model.tunneled { model.focusTern() } else { model.switchTo(.tern) }

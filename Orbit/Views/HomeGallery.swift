@@ -14,8 +14,10 @@ extension HomeView {
 
     func gallery(for tab: LibraryPage) -> some View {
         let groups = tab == .library ? orderedFolders : []
+        let devices = matches
         let grouped = Set(groups.flatMap(\.members))
-        let visible = matches.filter { !grouped.contains($0.id) }
+        let visible = devices.filter { !grouped.contains($0.id) }
+        let list = layout == .list || typeSize.isAccessibilitySize
         let empty = groups.isEmpty && visible.isEmpty
         return VStack(spacing: 0) {
             if tab != .search { compactHeading(tab) }
@@ -34,22 +36,18 @@ extension HomeView {
                         if !minimized.isEmpty && tab == .library {
                             SessionShelf(sessions: minimized, resume: resume)
                         }
-                        if layout == .list || typeSize.isAccessibilitySize {
-                            LazyVStack(spacing: 10) {
-                                ForEach(groups) { folder in folderTile(folder, list: true) }
-                                ForEach(visible) { mac in tile(mac, list: true) }
+                        LazyVGrid(columns: list ? [GridItem(.flexible())] : columns, spacing: list ? 10 : tileSpacing) {
+                            ForEach(groups) { folder in
+                                folderTile(folder, devices: devices, list: list)
                             }
-                        } else {
-                            LazyVGrid(columns: columns, spacing: tileSpacing) {
-                                ForEach(groups) { folder in folderTile(folder, list: false) }
-                                ForEach(visible) { mac in tile(mac, list: false) }
-                            }
+                            ForEach(visible) { mac in tile(mac, list: list) }
                         }
                     }.padding(.horizontal, 18).padding(.top, 12).padding(.bottom, 36)
                     .animation(reduced ? nil : .spring(duration: 0.36, bounce: 0.11), value: groups)
                     .animation(reduced ? nil : .smooth(duration: 0.38), value: layout)
                     .animation(reduced ? nil : .smooth(duration: 0.38), value: showIcons)
-                    .animation(reduced ? nil : .spring(duration: 0.38, bounce: 0.11), value: matches.map(\.id))
+                    .animation(reduced ? nil : .spring(duration: 0.38, bounce: 0.11), value: devices.map(\.id))
+                    .animation(reduced ? nil : .smooth(duration: 0.2), value: gridSize)
                     .animation(reduced ? nil : .smooth(duration: 0.36), value: minimized.map(\.id))
                 }
                 .scrollDismissesKeyboard(.immediately)
@@ -73,10 +71,10 @@ extension HomeView {
                     }.accessibilityLabel("Done")
                 }.padding(.leading, 20).padding(8).orbitGlass(Capsule())
                     .frame(maxWidth: 395).padding(.horizontal, 18)
-                    .transition(.opacity)
+                    .transition(reduced ? .opacity : .move(edge: .bottom).combined(with: .opacity))
             }
         }
-        .animation(reduced ? nil : .smooth(duration: 0.23), value: adjustingSize)
+        .animation(reduced ? nil : .spring(duration: 0.32, bounce: 0.09), value: adjustingSize)
         .background {
             OrbitBackdrop().overlay {
                 if empty {
@@ -88,7 +86,9 @@ extension HomeView {
             }
         }
         .toolbar {
-            if sizeClass != .regular { ToolbarItem(placement: .topBarLeading) { settingsButton } }
+            if sizeClass != .regular {
+                ToolbarItem(placement: .topBarLeading) { settingsButton }.preferVerticalBar()
+            }
             ToolbarItemGroup(placement: .topBarTrailing) {
                 Button("Tailscale", systemImage: "point.3.connected.trianglepath.dotted") { panel = .tailnet }
                     .accessibilityIdentifier("tailnetDevices").tint(.primary)
@@ -106,7 +106,7 @@ extension HomeView {
                     Button("Tailscale Devices", systemImage: "point.3.connected.trianglepath.dotted") { panel = .tailnet }
                 } label: { Image(systemName: "plus") }
                     .accessibilityLabel("Add").tint(.action).accessibilityIdentifier("addToolbar")
-            }
+            }.preferVerticalBar()
         }
 
     }
@@ -130,8 +130,8 @@ extension HomeView {
         }
     }
 
-    private func folderTile(_ folder: DeviceFolder, list: Bool) -> some View {
-        FolderTile(folder: folder, devices: matches.filter { folder.members.contains($0.id) },
+    private func folderTile(_ folder: DeviceFolder, devices: [Mac], list: Bool) -> some View {
+        FolderTile(folder: folder, devices: devices.filter { folder.members.contains($0.id) },
                    connected: liveIDs, monitor: monitor && openFolder == nil, list: list,
                    large: layout == .large, compact: layout == .grid && gridSize < 156,
                    open: { showFolder(folder.id) }) {

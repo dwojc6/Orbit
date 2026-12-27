@@ -4,17 +4,8 @@ struct DeviceBackButton: View {
     let action: () -> Void
 
     var body: some View {
-        Button(action: action) {
-            Image(systemName: "chevron.backward")
-                .font(.system(size: 18, weight: .semibold))
-                .frame(width: 44, height: 44)
-                .background(Color.surface.opacity(0.66), in: Circle())
-                .orbitGlass(Circle(), interactive: true)
-                .frame(width: 48, height: 48).contentShape(Rectangle())
-        }
-        .buttonStyle(OrbitPress())
-        .accessibilityLabel("Back to devices")
-        .keyboardShortcut(.cancelAction)
+        Button("Back to devices", systemImage: "chevron.backward", action: action)
+            .labelStyle(.iconOnly).tint(.primary).keyboardShortcut(.cancelAction)
     }
 }
 
@@ -93,7 +84,7 @@ struct ConnectionSheet: View {
                     }
                 }
                 .padding(5)
-                .background(Color.primary.opacity(0.055), in: RoundedRectangle(cornerRadius: 28))
+                .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 28))
                 .sensoryFeedback(.selection, trigger: route)
                 if !mac.offersScreen {
                     Label("SSH and Files are ready to configure", systemImage: "lock.shield").font(.footnote)
@@ -105,29 +96,29 @@ struct ConnectionSheet: View {
                     Label("Direct screen · \((route ?? mac.routes().first ?? mac.preferred).rawValue) only", systemImage: "exclamationmark.shield")
                         .font(.footnote).foregroundStyle(.primary).padding(.top, 14)
                 }
-            }.padding(.horizontal, 20).padding(.bottom, 18)
+            }.padding(.horizontal, 20).padding(.top, 10).padding(.bottom, 18)
                 .frame(maxWidth: 480).frame(maxWidth: .infinity)
         }
         .scrollBounceBehavior(.basedOnSize)
-        .modifier(GalleryFade(enabled: true))
-        .padding(.top, 60)
         .background {
-            Color.sky.opacity(opaque ? 1 : 0.74).ignoresSafeArea()
+            Color.sky.opacity(opaque ? 1 : 0.34).ignoresSafeArea()
             if !opaque {
-                Image(wallpaper.rawValue).resizable().scaledToFill().blur(radius: 32)
-                    .opacity(scheme == .dark ? 0.40 : 0.25)
-                    .mask(LinearGradient(colors: [.black, .clear], startPoint: .top, endPoint: .center))
-                    .ignoresSafeArea()
+                Image(wallpaper.rawValue).resizable().scaledToFill().blur(radius: 40)
+                    .opacity(scheme == .dark ? 0.43 : 0.30).ignoresSafeArea()
             }
         }
         // A second detent lets an upward scroll dismiss the zoomed sheet on iPhone.
         .presentationDetents([.large])
         .presentationDragIndicator(.visible)
-        .overlay(alignment: .topLeading) {
-            DeviceBackButton { dismiss() }.padding(12)
+        .navigationBarTitleDisplayMode(.inline)
+        .toolbarBackground(.hidden, for: .navigationBar)
+        .modifier(PinnedToolbar())
+        .toolbar {
+            ToolbarItem(placement: .topBarLeading) {
+                DeviceBackButton { dismiss() }
+            }.preferVerticalBar()
         }
         .accessibilityAction(.escape) { dismiss() }
-        .toolbar(.hidden, for: .navigationBar)
     }
 
     private func action(_ title: String, _ service: Service, omp: Bool = false) -> some View {
@@ -191,9 +182,8 @@ struct ConnectionSheet: View {
             .background {
                 if active {
                     RoundedRectangle(cornerRadius: 23, style: .continuous)
-                        .fill(Color.surface.opacity(opaque ? 1 : 0.84))
-                        .overlay(RoundedRectangle(cornerRadius: 23).strokeBorder(.white.opacity(0.22)))
-                        .shadow(color: .black.opacity(0.09), radius: 4, y: 2)
+                        .fill(.clear)
+                        .orbitGlass(RoundedRectangle(cornerRadius: 23), interactive: true)
                         .matchedGeometryEffect(id: "route", in: selection)
                 }
             }

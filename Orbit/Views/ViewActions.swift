@@ -1,5 +1,38 @@
 import SwiftUI
 
+extension EnvironmentValues {
+    var hasVerticalToolbar: Bool {
+        #if compiler(>=6.4)
+        if #available(iOS 27.1, *) { return toolbarVerticalEdge != nil }
+        #endif
+        return false
+    }
+}
+
+extension ToolbarContent {
+    @ToolbarContentBuilder func preferVerticalBar() -> some ToolbarContent {
+        #if compiler(>=6.4)
+        if #available(iOS 27.1, *) {
+            axisBehavior(.verticalPreferred)
+        } else { self }
+        #else
+        self
+        #endif
+    }
+}
+
+struct PinnedToolbar: ViewModifier {
+    func body(content: Content) -> some View {
+        #if compiler(>=6.4)
+        if #available(iOS 27, *) {
+            content.toolbarMinimizationBehavior(.never, for: .navigationBar)
+        } else { content }
+        #else
+        content
+        #endif
+    }
+}
+
 struct CloseButton: ToolbarContent {
     @Environment(\.dismiss) var dismiss
     var body: some ToolbarContent {

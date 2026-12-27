@@ -109,23 +109,9 @@ struct DeviceToolsView: View {
     }
 
     var body: some View {
-        VStack(spacing: 0) {
-            HStack {
-                DeviceBackButton(action: session.disconnect)
-                    .accessibilityHint("Ends this Device Tools connection.")
-                Spacer()
-                Text("Device Tools").font(.headline).accessibilityAddTraits(.isHeader)
-                Spacer()
-                Button(action: tools.refresh) {
-                    Image(systemName: "arrow.clockwise").font(.body.weight(.semibold))
-                        .frame(width: 44, height: 44).orbitGlass(Circle(), interactive: true)
-                        .frame(width: 48, height: 48).contentShape(Rectangle())
-                }
-                .buttonStyle(OrbitPress()).accessibilityLabel("Refresh services").disabled(tools.busy)
-            }
-            .padding(.horizontal, 14).padding(.vertical, 4)
+        NavigationStack {
             List {
-                Section {
+                VStack(alignment: .leading, spacing: 12) {
                     HStack(spacing: 12) {
                         DeviceIcon(model: session.mac.hardware, wallpaper: session.mac.cover).frame(width: 86, height: 66)
                         VStack(alignment: .leading, spacing: 6) {
@@ -133,7 +119,8 @@ struct DeviceToolsView: View {
                             Label("\(session.username) · \(session.route?.rawValue ?? "")", systemImage: "lock.fill")
                                 .font(.subheadline).foregroundStyle(.secondary)
                         }
-                    }.padding(.vertical, 4)
+                    }
+                    Divider()
                     LabeledContent("SSH", value: "Connected").foregroundStyle(.primary, .green)
                     if let status = tools.status {
                         LabeledContent("Screen · \(String(tools.port))", value: status.screen ? "Responding" : (status.flags.contains("unchecked") || status.system == "other") ? "Unknown" : "No response")
@@ -141,8 +128,9 @@ struct DeviceToolsView: View {
                     }
                     if let progress = tools.progress { ProgressView(progress) }
                     if tools.installing { ProgressView("Opening setup terminal…") }
-                }
+                }.padding(.vertical, 6).listRowBackground(GallerySurface(radius: 24))
                 LiveDeviceActivity(session: session)
+                    .listRowBackground(GallerySurface(radius: 24))
                 if let status = tools.status {
                     if status.linux {
                         Section {
@@ -165,11 +153,12 @@ struct DeviceToolsView: View {
                             }
                         } header: { Text("Linux desktop") } footer: {
                             Text("This separate desktop listens on localhost through SSH. It stays open after disconnecting. Start it again after a reboot.")
-                        }
+                        }.orbitFormRows()
                     } else if status.system == "macOS" && !status.screen {
                         Section {
                             Text("On this Mac, enable Screen Sharing in System Settings → General → Sharing and allow this account. Then refresh the check.")
                         } header: { Text("Screen Sharing") }
+                        .orbitFormRows()
                     }
                     if !status.apps.isEmpty && (status.system == "macOS" || status.managed) {
                         Section {
@@ -184,6 +173,7 @@ struct DeviceToolsView: View {
                                     }.buttonStyle(OrbitPress()).accessibilityIdentifier("launch." + app.id)
                                 }
                             }.padding(.vertical, 6)
+                            .listRowBackground(GallerySurface(radius: 24))
                         } header: { Text("Launch Apps") } footer: {
                             Text(status.linux ? "Opens on the private desktop." : "Opens in the signed-in Mac desktop. The app may require a local confirmation.")
                         }
@@ -196,7 +186,7 @@ struct DeviceToolsView: View {
                     Button("Open SSH", systemImage: "terminal") { session.switchTo(.terminal) }
                     Button("Browse Files", systemImage: "folder") { session.switchTo(.files) }
                     Button("SSH workspaces", systemImage: "rectangle.stack") { session.switchTo(.workspaces) }
-                }
+                }.orbitFormRows()
             }
             .disabled(tools.busy)
             .safeAreaInset(edge: .bottom) {
@@ -211,6 +201,20 @@ struct DeviceToolsView: View {
                 }
             }
             .scrollContentBackground(.hidden)
+            .background { OrbitBackdrop(quiet: true) }
+            .navigationTitle("Device Tools").navigationBarTitleDisplayMode(.inline)
+            .toolbarBackground(.hidden, for: .navigationBar)
+            .modifier(PinnedToolbar())
+            .toolbar {
+                ToolbarItem(placement: .topBarLeading) {
+                    DeviceBackButton(action: session.disconnect)
+                        .accessibilityHint("Ends this Device Tools connection.")
+                }.preferVerticalBar()
+                ToolbarItem(placement: .topBarTrailing) {
+                    Button("Refresh services", systemImage: "arrow.clockwise", action: tools.refresh)
+                        .labelStyle(.iconOnly).tint(.primary).disabled(tools.busy)
+                }.preferVerticalBar()
+            }
             .alert(item: $confirm) { action in
                 let go = {
                     switch action {

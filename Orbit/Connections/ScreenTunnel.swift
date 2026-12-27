@@ -6,8 +6,15 @@ import RFBProtocol
 
 /// Carry the VNC stream through one SSH forwarding channel.
 final class ScreenTunnel: RFBConnection, @unchecked Sendable {
+    // Pause this channel before the decoder backlog reaches the hard limit.
+    private static let pauseThreshold = 4 * 1024 * 1024
+    private static let resumeThreshold = 1024 * 1024
+    private static let hardLimit = 32 * 1024 * 1024
+    private static let log = VNCLogger(category: "ScreenTunnel")
+
     private let channel: Channel
     private let lock = NSLock()
+    private var paused = false
     private var buffer = ByteBuffer()
     private var reader: CheckedContinuation<Void, Error>?
     private var closed = false
@@ -22,9 +29,10 @@ final class ScreenTunnel: RFBConnection, @unchecked Sendable {
     // The channel's event loop calls this synchronously, preserving packet order.
     func append(_ chunk: ByteBuffer) {
         var overflow = false
+        var pause = false
         let pending = lock.withLock { () -> CheckedContinuation<Void, Error>? in
             guard !closed else { return nil }
-            if chunk.readableBytes > 32 * 1024 * 1024 - buffer.readableBytes {
+            if chunk.readableBytes > Self.hardLimit - buffer.readableBytes {
                 overflow = true
                 return nil
             }
@@ -34,11 +42,35 @@ final class ScreenTunnel: RFBConnection, @unchecked Sendable {
                 var bytes = chunk
                 buffer.writeBuffer(&bytes)
             }
+            if !paused && buffer.readableBytes >= Self.pauseThreshold {
+                paused = true
+                pause = true
+            }
             defer { reader = nil }
             return reader
         }
-        if overflow { terminate(remote: true) }
+        if pause { setReading(false) }
+        if overflow {
+            Self.log.error("Screen buffer limit exceeded. Closing the tunnel.")
+            terminate(remote: true)
+        }
         pending?.resume()
+    }
+
+    private func setReading(_ enabled: Bool) {
+        channel.eventLoop.preconditionInEventLoop()
+        guard lock.withLock({ !closed && paused != enabled }) else { return }
+        channel.setOption(ChannelOptions.autoRead, value: enabled).whenComplete { [weak self] result in
+            guard let self else { return }
+            switch result {
+            case .success:
+                // NIOSSH needs an explicit read to drain pending data when auto-read resumes.
+                if enabled && lock.withLock({ !self.closed && !self.paused }) { channel.read() }
+            case .failure:
+                Self.log.error("Could not update screen channel flow control.")
+                terminate(remote: true)
+            }
+        }
     }
 
     func read(upTo limit: Int) async throws -> Data {
@@ -46,11 +78,18 @@ final class ScreenTunnel: RFBConnection, @unchecked Sendable {
         guard limit > 0 else { throw VNCProtocolError.protocolViolation("Invalid read size") }
         while true {
             try Task.checkCancellation()
+            var resume = false
             let available: Data? = try lock.withLock {
                 guard !closed else { throw VNCProtocolError.connectionClosed }
                 guard buffer.readableBytes > 0 else { return nil }
-                return buffer.readSlice(length: min(limit, buffer.readableBytes)).map { Data($0.readableBytesView) }
+                let bytes = buffer.readSlice(length: min(limit, buffer.readableBytes)).map { Data($0.readableBytesView) }
+                if paused && buffer.readableBytes <= Self.resumeThreshold {
+                    paused = false
+                    resume = true
+                }
+                return bytes
             }
+            if resume { channel.eventLoop.execute { [weak self] in self?.setReading(true) } }
             if let available { return available }
             try await withTaskCancellationHandler {
                 try await withCheckedThrowingContinuation { (wait: CheckedContinuation<Void, Error>) in

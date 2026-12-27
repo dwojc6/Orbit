@@ -1,4 +1,5 @@
 import SwiftUI
+import LocalAuthentication
 import rootshellVNC
 
 struct DesktopScreen: View {
@@ -20,6 +21,7 @@ struct DesktopScreen: View {
     @State private var showControls = false
     @State private var showSessions = false
     @State var padOnly = false
+    @State var wakingDisplay = false
     @State private var restorePointer: RemotePointerMode = .trackpad
     @State private var feedback: String?
     @State private var feedbackID = 0
@@ -71,12 +73,18 @@ struct DesktopScreen: View {
         .onChange(of: scene) {
             if scene != .active { model.remoteKeys.finish(cancel: true) }
             if scene == .background {
+                wakingDisplay = false
                 keyboard.supplementalModifiers = []
                 keyboard.softwareKeyboardRequested = false
                 showInspector = false; showControls = false; showSessions = false; edits = false
             }
         }
         .onDisappear { model.remoteKeys.finish(cancel: true) }
+        .task(id: wakingDisplay) {
+            guard wakingDisplay else { return }
+            defer { wakingDisplay = false }
+            await wakeDisplay()
+        }
         .onChange(of: model.project.tab, initial: true) { previous, current in
             if current != nil {
                 edits = false
@@ -117,12 +125,38 @@ struct DesktopScreen: View {
         }
         .onChange(of: model.observing) {
             if model.observing {
+                wakingDisplay = false
                 padOnly = false
                 edits = false
                 keyboard.softwareKeyboardRequested = false
                 keyboard.inputViews = .packageDefault
                 keyboard.release()
             } else { keyboard.capture() }
+        }
+    }
+
+    private func wakeDisplay() async {
+        guard let connection = model.ssh else { return }
+        func current() -> Bool {
+            !Task.isCancelled && live && model.supportsDisplayWake && model.ssh === connection &&
+                client.connectionState.isConnected && !client.configuration.enableProtocolTrace
+        }
+        guard current() else { return }
+        let context = LAContext()
+        defer { context.invalidate() }
+        do {
+            let reason = "Wake the locked display on \(model.mac.name)"
+            guard try await context.evaluatePolicy(.deviceOwnerAuthenticationWithBiometrics,
+                                                   localizedReason: reason), current() else { return }
+            let confirmed = try await connection.wakeLockedDisplay(username: model.username, isCurrent: current)
+            guard current() else { return }
+            model.notice = confirmed
+                ? "Display wake requested. Check the Mac’s login screen and sign in manually."
+                : "Couldn’t confirm the same locked Mac account. Check the screen before continuing."
+        } catch is CancellationError {
+            return
+        } catch {
+            if current() { model.notice = "Couldn’t verify the display wake request. Check the Mac’s screen." }
         }
     }
 
